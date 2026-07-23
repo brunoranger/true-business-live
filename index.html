@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>True Business</title>
+<style>
+:root{color-scheme:dark;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}*{box-sizing:border-box}
+body{margin:0;background:#0b0b0c;color:#f4f4f5;min-height:100dvh}main{width:min(760px,100%);min-height:100dvh;margin:auto;display:flex;flex-direction:column}
+header{padding:22px 18px 12px;font-weight:650}#messages{flex:1;padding:12px 18px 140px}.message{max-width:88%;margin:16px 0;line-height:1.48;white-space:pre-wrap;overflow-wrap:anywhere}
+.user{margin-left:auto;background:#242427;padding:12px 14px;border-radius:18px 18px 4px 18px}.assistant{margin-right:auto;padding:4px 1px}
+form{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(760px,100%);padding:12px 14px max(14px,env(safe-area-inset-bottom));background:linear-gradient(transparent,#0b0b0c 24%)}
+.composer{display:flex;gap:8px;align-items:flex-end;background:#1a1a1d;border:1px solid #303035;border-radius:22px;padding:9px 9px 9px 14px}
+textarea{flex:1;resize:none;max-height:180px;border:0;outline:0;background:transparent;color:inherit;font:inherit;line-height:1.4;padding:5px 0}
+button{border:0;width:38px;height:38px;border-radius:50%;font-size:19px;cursor:pointer}button:disabled{opacity:.45}
+#clear{position:fixed;top:14px;right:max(14px,calc((100vw - 760px)/2 + 14px));width:auto;height:auto;border-radius:10px;padding:7px 10px;background:transparent;color:#9b9ba1;font-size:13px}.thinking{opacity:.55}
+</style></head>
+<body><main><header>True Business</header><button id="clear" type="button">Effacer</button><section id="messages"></section>
+<form id="form"><div class="composer"><textarea id="input" rows="1" placeholder="Écris…"></textarea><button id="send">↑</button></div></form></main>
+<script>
+const messages=document.querySelector("#messages"),form=document.querySelector("#form"),input=document.querySelector("#input"),send=document.querySelector("#send"),clear=document.querySelector("#clear");
+let history=JSON.parse(localStorage.getItem("tb-history")||"[]");
+const save=()=>localStorage.setItem("tb-history",JSON.stringify(history.slice(-40)));
+function bubble(role,content,extra=""){const el=document.createElement("div");el.className=`message ${role} ${extra}`;el.textContent=content;messages.appendChild(el);window.scrollTo({top:document.body.scrollHeight,behavior:"smooth"});return el}
+function render(){messages.innerHTML="";history.forEach(x=>bubble(x.role,x.content))}render();
+input.addEventListener("input",()=>{input.style.height="auto";input.style.height=Math.min(input.scrollHeight,180)+"px"});
+input.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();form.requestSubmit()}});
+clear.addEventListener("click",()=>{history=[];save();render();input.focus()});
+form.addEventListener("submit",async e=>{e.preventDefault();const message=input.value.trim();if(!message||send.disabled)return;
+const prior=[...history];history.push({role:"user",content:message});bubble("user",message);save();input.value="";input.style.height="auto";send.disabled=true;const waiting=bubble("assistant","…","thinking");
+try{const response=await fetch("/api/respond",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({message,history:prior})});const data=await response.json();if(!response.ok)throw new Error(data.error||"Erreur");waiting.remove();history.push({role:"assistant",content:data.text});bubble("assistant",data.text);save()}
+catch(err){waiting.textContent=err.message||"Erreur.";waiting.classList.remove("thinking")}finally{send.disabled=false;input.focus()}});
+</script></body></html>
